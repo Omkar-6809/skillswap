@@ -531,6 +531,38 @@ a.sw-link-sm:hover { color: var(--sw-primary-dark); }
 .sw-reveal-init { opacity: 0; transform: translateY(16px); transition: opacity 0.5s ease, transform 0.5s ease; }
 .sw-revealed { opacity: 1; transform: translateY(0); }
 
+/* ============ TEAMS ============ */
+.sw-team-card { padding: 1.5rem; display: flex; flex-direction: column; transition: box-shadow .2s, transform .2s; }
+.sw-team-card:hover { box-shadow: var(--sw-shadow-lg); transform: translateY(-2px); }
+.sw-team-closed { opacity: .75; }
+
+/* Type badges */
+.sw-team-type-badge {
+  display: inline-flex; align-items: center;
+  font-size: .72rem; font-weight: 600; padding: .28rem .7rem;
+  border-radius: 20px; text-transform: uppercase; letter-spacing: .04em;
+}
+.sw-type-hackathon    { background: #fef3c7; color: #92400e; }
+.sw-type-coding_competition { background: #dbeafe; color: #1e40af; }
+.sw-type-project      { background: #d1fae5; color: #065f46; }
+.sw-type-other        { background: #f1f5f9; color: #475569; }
+
+/* Open / closed status badge */
+.sw-status-badge { font-size: .7rem; font-weight: 700; padding: .22rem .6rem; border-radius: 20px; text-transform: uppercase; letter-spacing: .05em; }
+.sw-status-open   { background: #d1fae5; color: #065f46; }
+.sw-status-closed { background: #fee2e2; color: #991b1b; }
+
+/* Team meta row */
+.sw-team-meta { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; font-size: .82rem; color: var(--sw-slate); }
+
+/* Member capacity bar */
+.sw-spots-bar { height: 6px; background: var(--sw-border); border-radius: 99px; overflow: hidden; }
+.sw-spots-fill { height: 100%; background: linear-gradient(90deg, var(--sw-primary), var(--sw-sky)); border-radius: 99px; transition: width .4s ease; }
+
+/* Member card inside team detail */
+.sw-member-card { background: var(--sw-bg); border: 1px solid var(--sw-border); transition: box-shadow .15s; }
+.sw-member-card:hover { box-shadow: var(--sw-shadow-sm); }
+
 /* ============ RESPONSIVE ============ */
 @media (max-width: 991px) {
   .sw-hero { padding: 3.5rem 0 3rem; text-align: center; }

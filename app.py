@@ -132,6 +132,38 @@ def init_db():
         )
     """)
 
+    # ---- Teams table (for hackathons / competitions) ----------------
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS teams (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            description TEXT,
+            team_type TEXT NOT NULL DEFAULT 'other'
+                CHECK(team_type IN ('hackathon', 'coding_competition', 'project', 'other')),
+            creator_id INTEGER NOT NULL,
+            max_members INTEGER DEFAULT 4,
+            event_date TEXT,
+            status TEXT DEFAULT 'open' CHECK(status IN ('open', 'closed')),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (creator_id) REFERENCES users (id) ON DELETE CASCADE
+        )
+    """)
+
+    # ---- Team members table -----------------------------------------
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS team_members (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            team_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            role TEXT DEFAULT 'member' CHECK(role IN ('leader', 'member')),
+            status TEXT DEFAULT 'pending' CHECK(status IN ('pending', 'accepted', 'rejected')),
+            joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (team_id) REFERENCES teams (id) ON DELETE CASCADE,
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+            UNIQUE(team_id, user_id)
+        )
+    """)
+
     conn.commit()
     conn.close()
 
@@ -743,6 +775,287 @@ def add_rating():
         flash("Thanks for your feedback!", "success")
 
     return redirect(url_for("requests_page"))
+
+
+# -----------------------------------------------------------------------
+# Routes -- Teams
+# -----------------------------------------------------------------------
+TEAM_TYPES = {
+    "hackathon": "Hackathon",
+    "coding_competition": "Coding Competition",
+    "project": "Project",
+    "other": "Other",
+}
+
+
+def get_team_member_count(team_id):
+    """Return number of accepted members (including leader) in a team."""
+    row = get_db().execute(
+        "SELECT COUNT(*) AS c FROM team_members WHERE team_id=? AND status='accepted'",
+        (team_id,)
+    ).fetchone()
+    return row["c"]
+
+
+@app.route("/teams")
+@login_required
+def teams():
+    uid = session["user_id"]
+    db = get_db()
+    filter_type = request.args.get("type", "")
+    filter_status = request.args.get("status", "open")
+
+    query = """
+        SELECT t.*, u.name AS creator_name,
+               (SELECT COUNT(*) FROM team_members tm
+                WHERE tm.team_id=t.id AND tm.status='accepted') AS member_count
+        FROM teams t
+        JOIN users u ON u.id = t.creator_id
+        WHERE 1=1
+    """
+    params = []
+    if filter_type:
+        query += " AND t.team_type = ?"
+        params.append(filter_type)
+    if filter_status:
+        query += " AND t.status = ?"
+        params.append(filter_status)
+    query += " ORDER BY t.created_at DESC"
+
+    all_teams = db.execute(query, params).fetchall()
+
+    # teams user is a member of (accepted)
+    my_team_ids = {
+        r["team_id"] for r in db.execute(
+            "SELECT team_id FROM team_members WHERE user_id=? AND status='accepted'", (uid,)
+        )
+    }
+    # teams user has a pending request for
+    pending_team_ids = {
+        r["team_id"] for r in db.execute(
+            "SELECT team_id FROM team_members WHERE user_id=? AND status='pending'", (uid,)
+        )
+    }
+
+    return render_template(
+        "teams.html",
+        all_teams=all_teams,
+        my_team_ids=my_team_ids,
+        pending_team_ids=pending_team_ids,
+        TEAM_TYPES=TEAM_TYPES,
+        filter_type=filter_type,
+        filter_status=filter_status,
+    )
+
+
+@app.route("/teams/create", methods=["POST"])
+@login_required
+def create_team():
+    uid = session["user_id"]
+    name = request.form.get("name", "").strip()
+    description = request.form.get("description", "").strip()
+    team_type = request.form.get("team_type", "other")
+    max_members = request.form.get("max_members", 4, type=int)
+    event_date = request.form.get("event_date", "").strip()
+
+    if not name:
+        flash("Team name is required.", "danger")
+        return redirect(url_for("teams"))
+
+    if team_type not in TEAM_TYPES:
+        team_type = "other"
+    max_members = max(2, min(20, max_members))
+
+    db = get_db()
+    cur = db.execute(
+        """INSERT INTO teams (name, description, team_type, creator_id, max_members, event_date)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (name, description, team_type, uid, max_members, event_date or None)
+    )
+    team_id = cur.lastrowid
+    # creator is automatically an accepted leader
+    db.execute(
+        "INSERT INTO team_members (team_id, user_id, role, status) VALUES (?, ?, 'leader', 'accepted')",
+        (team_id, uid)
+    )
+    db.commit()
+    flash(f'Team "{name}" created successfully!', "success")
+    return redirect(url_for("team_detail", team_id=team_id))
+
+
+@app.route("/teams/<int:team_id>")
+@login_required
+def team_detail(team_id):
+    uid = session["user_id"]
+    db = get_db()
+
+    team = db.execute(
+        """SELECT t.*, u.name AS creator_name
+           FROM teams t JOIN users u ON u.id = t.creator_id
+           WHERE t.id = ?""",
+        (team_id,)
+    ).fetchone()
+
+    if not team:
+        flash("Team not found.", "danger")
+        return redirect(url_for("teams"))
+
+    # all accepted members with user info
+    members = db.execute(
+        """SELECT tm.*, u.name, u.department, u.year, u.profile_picture, u.id AS uid
+           FROM team_members tm JOIN users u ON u.id = tm.user_id
+           WHERE tm.team_id = ? AND tm.status = 'accepted'
+           ORDER BY tm.role DESC, tm.joined_at""",
+        (team_id,)
+    ).fetchall()
+
+    # pending join requests (only visible to leader)
+    pending_requests = db.execute(
+        """SELECT tm.*, u.name, u.department, u.year, u.profile_picture, u.id AS uid
+           FROM team_members tm JOIN users u ON u.id = tm.user_id
+           WHERE tm.team_id = ? AND tm.status = 'pending'
+           ORDER BY tm.joined_at""",
+        (team_id,)
+    ).fetchall()
+
+    member_count = len(members)
+    is_leader = team["creator_id"] == uid
+    my_membership = db.execute(
+        "SELECT * FROM team_members WHERE team_id=? AND user_id=?", (team_id, uid)
+    ).fetchone()
+
+    return render_template(
+        "team_detail.html",
+        team=team,
+        members=members,
+        pending_requests=pending_requests,
+        member_count=member_count,
+        is_leader=is_leader,
+        my_membership=my_membership,
+        TEAM_TYPES=TEAM_TYPES,
+    )
+
+
+@app.route("/teams/<int:team_id>/join", methods=["POST"])
+@login_required
+def join_team(team_id):
+    uid = session["user_id"]
+    db = get_db()
+
+    team = db.execute("SELECT * FROM teams WHERE id=?", (team_id,)).fetchone()
+    if not team:
+        flash("Team not found.", "danger")
+        return redirect(url_for("teams"))
+
+    if team["status"] == "closed":
+        flash("This team is no longer accepting members.", "warning")
+        return redirect(url_for("team_detail", team_id=team_id))
+
+    member_count = get_team_member_count(team_id)
+    if member_count >= team["max_members"]:
+        flash("This team is already full.", "warning")
+        return redirect(url_for("team_detail", team_id=team_id))
+
+    existing = db.execute(
+        "SELECT * FROM team_members WHERE team_id=? AND user_id=?", (team_id, uid)
+    ).fetchone()
+    if existing:
+        flash("You've already sent a request or are a member.", "info")
+        return redirect(url_for("team_detail", team_id=team_id))
+
+    db.execute(
+        "INSERT INTO team_members (team_id, user_id, role, status) VALUES (?, ?, 'member', 'pending')",
+        (team_id, uid)
+    )
+    db.commit()
+    flash("Join request sent! Waiting for the team leader to accept.", "success")
+    return redirect(url_for("team_detail", team_id=team_id))
+
+
+@app.route("/teams/<int:team_id>/respond/<int:member_user_id>", methods=["POST"])
+@login_required
+def respond_team_request(team_id, member_user_id):
+    uid = session["user_id"]
+    db = get_db()
+
+    team = db.execute("SELECT * FROM teams WHERE id=?", (team_id,)).fetchone()
+    if not team or team["creator_id"] != uid:
+        flash("Not authorised.", "danger")
+        return redirect(url_for("teams"))
+
+    action = request.form.get("action")
+    if action == "accept":
+        member_count = get_team_member_count(team_id)
+        if member_count >= team["max_members"]:
+            flash("Team is already full.", "warning")
+            return redirect(url_for("team_detail", team_id=team_id))
+        db.execute(
+            "UPDATE team_members SET status='accepted' WHERE team_id=? AND user_id=?",
+            (team_id, member_user_id)
+        )
+        db.commit()
+        flash("Member accepted!", "success")
+    elif action == "reject":
+        db.execute(
+            "UPDATE team_members SET status='rejected' WHERE team_id=? AND user_id=?",
+            (team_id, member_user_id)
+        )
+        db.commit()
+        flash("Request declined.", "info")
+
+    return redirect(url_for("team_detail", team_id=team_id))
+
+
+@app.route("/teams/<int:team_id>/leave", methods=["POST"])
+@login_required
+def leave_team(team_id):
+    uid = session["user_id"]
+    db = get_db()
+    team = db.execute("SELECT * FROM teams WHERE id=?", (team_id,)).fetchone()
+    if team and team["creator_id"] == uid:
+        flash("You're the team leader — you can't leave your own team. Delete it instead.", "warning")
+        return redirect(url_for("team_detail", team_id=team_id))
+    db.execute("DELETE FROM team_members WHERE team_id=? AND user_id=?", (team_id, uid))
+    db.commit()
+    flash("You've left the team.", "info")
+    return redirect(url_for("teams"))
+
+
+@app.route("/teams/<int:team_id>/close", methods=["POST"])
+@login_required
+def close_team(team_id):
+    uid = session["user_id"]
+    db = get_db()
+    db.execute(
+        "UPDATE teams SET status='closed' WHERE id=? AND creator_id=?", (team_id, uid)
+    )
+    db.commit()
+    flash("Team is now closed to new members.", "info")
+    return redirect(url_for("team_detail", team_id=team_id))
+
+
+@app.route("/teams/<int:team_id>/reopen", methods=["POST"])
+@login_required
+def reopen_team(team_id):
+    uid = session["user_id"]
+    db = get_db()
+    db.execute(
+        "UPDATE teams SET status='open' WHERE id=? AND creator_id=?", (team_id, uid)
+    )
+    db.commit()
+    flash("Team is now open for new members!", "success")
+    return redirect(url_for("team_detail", team_id=team_id))
+
+
+@app.route("/teams/<int:team_id>/delete", methods=["POST"])
+@login_required
+def delete_team(team_id):
+    uid = session["user_id"]
+    db = get_db()
+    db.execute("DELETE FROM teams WHERE id=? AND creator_id=?", (team_id, uid))
+    db.commit()
+    flash("Team deleted.", "info")
+    return redirect(url_for("teams"))
 
 
 # -----------------------------------------------------------------------

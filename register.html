@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block body_class %}sw-auth-page{% endblock %}
+
+{% block content %}
+<section class="sw-auth-wrap">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-6 col-md-8">
+        <div class="sw-auth-card">
+          <div class="text-center mb-4">
+            <span class="sw-brand-icon sw-brand-icon-lg mx-auto"><i class="bi bi-arrow-left-right"></i></span>
+            <h1 class="sw-auth-title mt-3">Create your account</h1>
+            <p class="sw-auth-sub">Join your campus skill-swap network in under a minute.</p>
+          </div>
+
+          <form method="POST" action="{{ url_for('register') }}" novalidate>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label" for="name">Full name *</label>
+                <input type="text" class="form-control sw-input" id="name" name="name"
+                       value="{{ form_data.name or '' }}" placeholder="Tejas Mehta" required autofocus>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="email">Email address *</label>
+                <input type="email" class="form-control sw-input" id="email" name="email"
+                       value="{{ form_data.email or '' }}" placeholder="you@college.edu" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="password">Password *</label>
+                <input type="password" class="form-control sw-input" id="password" name="password"
+                       placeholder="At least 6 characters" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="confirm_password">Confirm password *</label>
+                <input type="password" class="form-control sw-input" id="confirm_password" name="confirm_password"
+                       placeholder="Re-enter password" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="department">Department</label>
+                <select class="form-select sw-input" id="department" name="department">
+                  <option value="">Select department</option>
+                  {% for d in DEPARTMENTS %}
+                  <option value="{{ d }}" {% if form_data.department == d %}selected{% endif %}>{{ d }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="year">Year</label>
+                <select class="form-select sw-input" id="year" name="year">
+                  <option value="">Select year</option>
+                  {% for y in YEARS %}
+                  <option value="{{ y }}" {% if form_data.year == y %}selected{% endif %}>{{ y }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="btn sw-btn-primary w-100 py-2 mt-4">Create account</button>
+          </form>
+
+          <p class="text-center sw-auth-foot mt-4 mb-0">
+            Already have an account? <a href="{{ url_for('login') }}">Log in</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

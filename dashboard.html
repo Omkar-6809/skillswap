@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<section class="sw-page-head">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <h1 class="sw-page-title">Welcome back, {{ user.name.split(' ')[0] }} <span class="sw-wave">👋</span></h1>
+        <p class="sw-page-sub">Here's what's happening with your skill swaps.</p>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('matches') }}" class="btn sw-btn-primary"><i class="bi bi-stars me-1"></i> View all matches</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+
+  <!-- ============ STAT CARDS ============ -->
+  <div class="row g-3 sw-stats-row">
+    <div class="col-6 col-lg-3">
+      <div class="sw-stat-card">
+        <div class="sw-stat-icon bg-offer"><i class="bi bi-arrow-up-circle"></i></div>
+        <div class="sw-stat-value">{{ skills_offered|length }}</div>
+        <div class="sw-stat-tag">Skills offered</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="sw-stat-card">
+        <div class="sw-stat-icon bg-want"><i class="bi bi-arrow-down-circle"></i></div>
+        <div class="sw-stat-value">{{ skills_wanted|length }}</div>
+        <div class="sw-stat-tag">Skills wanted</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="sw-stat-card">
+        <div class="sw-stat-icon bg-pending"><i class="bi bi-hourglass-split"></i></div>
+        <div class="sw-stat-value">{{ pending_received }}</div>
+        <div class="sw-stat-tag">Pending requests</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="sw-stat-card">
+        <div class="sw-stat-icon bg-rating"><i class="bi bi-star-fill"></i></div>
+        <div class="sw-stat-value">{{ avg_rating if total_ratings else '—' }}</div>
+        <div class="sw-stat-tag">Rating ({{ total_ratings }} reviews)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mt-1">
+    <!-- ============ SKILLS OFFERED ============ -->
+    <div class="col-lg-6">
+      <div class="sw-card h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="sw-card-title"><i class="bi bi-arrow-up-circle text-primary me-2"></i>Skills you offer</h2>
+          <button class="btn btn-sm sw-btn-primary" data-bs-toggle="modal" data-bs-target="#addSkillModal" data-skill-type="offered">
+            <i class="bi bi-plus-lg"></i> Add
+          </button>
+        </div>
+        {% if skills_offered %}
+        <div class="d-flex flex-wrap gap-2">
+          {% for s in skills_offered %}
+          <span class="sw-skill-chip sw-chip-offer">
+            {{ s.skill_name }}
+            <form method="POST" action="{{ url_for('delete_skill', skill_id=s.id) }}" class="d-inline">
+              <button type="submit" class="sw-chip-x" title="Remove"><i class="bi bi-x"></i></button>
+            </form>
+          </span>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="sw-empty">You haven't added any skills yet. Add one so others can find you!</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ============ SKILLS WANTED ============ -->
+    <div class="col-lg-6">
+      <div class="sw-card h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="sw-card-title"><i class="bi bi-arrow-down-circle text-info me-2"></i>Skills you want</h2>
+          <button class="btn btn-sm sw-btn-primary" data-bs-toggle="modal" data-bs-target="#addSkillModal" data-skill-type="wanted">
+            <i class="bi bi-plus-lg"></i> Add
+          </button>
+        </div>
+        {% if skills_wanted %}
+        <div class="d-flex flex-wrap gap-2">
+          {% for s in skills_wanted %}
+          <span class="sw-skill-chip sw-chip-want">
+            {{ s.skill_name }}
+            <form method="POST" action="{{ url_for('delete_skill', skill_id=s.id) }}" class="d-inline">
+              <button type="submit" class="sw-chip-x" title="Remove"><i class="bi bi-x"></i></button>
+            </form>
+          </span>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="sw-empty">Add a skill you'd like to learn to start getting matched.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SUGGESTED MATCHES ============ -->
+  <div class="sw-card mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="sw-card-title"><i class="bi bi-stars text-primary me-2"></i>Suggested matches</h2>
+      {% if total_matches > 0 %}<a href="{{ url_for('matches') }}" class="sw-link-sm">See all {{ total_matches }} &rarr;</a>{% endif %}
+    </div>
+
+    {% if perfect_matches or partial_matches %}
+    <div class="row g-3">
+      {% for m in perfect_matches %}
+      <div class="col-md-6 col-lg-4">
+        <div class="sw-match-card sw-match-perfect">
+          <span class="sw-match-flag"><i class="bi bi-trophy-fill"></i> Perfect match</span>
+          <div class="d-flex align-items-center gap-2 my-2">
+            <span class="sw-avatar" style="background:{{ m.user.id | avatar_color }}">{{ m.user.name | initials }}</span>
+            <div>
+              <div class="fw-semibold">{{ m.user.name }}</div>
+              <div class="sw-demo-sub">{{ m.user.department or 'Department N/A' }}</div>
+            </div>
+          </div>
+          <div class="small mb-1"><i class="bi bi-arrow-down-circle text-info"></i> Teaches you: {{ m.they_teach_me | join(', ') }}</div>
+          <div class="small mb-3"><i class="bi bi-arrow-up-circle text-primary"></i> Wants from you: {{ m.i_teach_them | join(', ') }}</div>
+          <button class="btn sw-btn-primary btn-sm w-100"
+                  onclick="openRequestModal({{ m.user.id }}, '{{ m.user.name|e }}', {{ m.they_teach_me|tojson }})">
+            Send request
+          </button>
+        </div>
+      </div>
+      {% endfor %}
+
+      {% for m in partial_matches %}
+      <div class="col-md-6 col-lg-4">
+        <div class="sw-match-card">
+          <span class="sw-match-flag sw-match-flag-soft"><i class="bi bi-lightbulb"></i> Can teach you</span>
+          <div class="d-flex align-items-center gap-2 my-2">
+            <span class="sw-avatar" style="background:{{ m.user.id | avatar_color }}">{{ m.user.name | initials }}</span>
+            <div>
+              <div class="fw-semibold">{{ m.user.name }}</div>
+              <div class="sw-demo-sub">{{ m.user.department or 'Department N/A' }}</div>
+            </div>
+          </div>
+          <div class="small mb-3"><i class="bi bi-arrow-down-circle text-info"></i> Teaches you: {{ m.they_teach_me | join(', ') }}</div>
+          <button class="btn sw-btn-ghost btn-sm w-100"
+                  onclick="openRequestModal({{ m.user.id }}, '{{ m.user.name|e }}', {{ m.they_teach_me|tojson }})">
+            Send request
+          </button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="sw-empty">No matches yet &mdash; add skills you offer and want so we can find your match.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ============ ADD SKILL MODAL ============ -->
+<div class="modal fade" id="addSkillModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content sw-modal">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title" id="addSkillModalTitle">Add a skill</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('add_skill') }}">
+        <div class="modal-body">
+          <input type="hidden" name="skill_type" id="addSkillType" value="offered">
+          <label class="form-label" for="skill_name">Skill name</label>
+          <input type="text" class="form-control sw-input" id="skill_name" name="skill_name" placeholder="e.g. Python, Photoshop, Public Speaking" required autofocus>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn sw-btn-ghost" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn sw-btn-primary">Add skill</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% include "_request_modal.html" %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  // Pre-fill the Add Skill modal title/type when opened from either button
+  document.getElementById('addSkillModal').addEventListener('show.bs.modal', function (event) {
+    const button = event.relatedTarget;
+    const type = button.getAttribute('data-skill-type') || 'offered';
+    document.getElementById('addSkillType').value = type;
+    document.getElementById('addSkillModalTitle').textContent =
+      type === 'offered' ? 'Add a skill you offer' : 'Add a skill you want to learn';
+  });
+</script>
+{% endblock %}

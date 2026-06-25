@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Your matches{% endblock %}
+
+{% block content %}
+<section class="sw-page-head">
+  <div class="container">
+    <h1 class="sw-page-title">Your matches</h1>
+    <p class="sw-page-sub">Students whose skills line up with what you offer and want to learn.</p>
+  </div>
+</section>
+
+<div class="container mb-5">
+
+  <!-- ============ PERFECT MATCHES ============ -->
+  <div class="d-flex align-items-center gap-2 mb-3">
+    <i class="bi bi-trophy-fill text-warning fs-4"></i>
+    <h2 class="sw-card-title mb-0">Perfect matches</h2>
+    <span class="sw-count-badge">{{ perfect_matches|length }}</span>
+  </div>
+  <p class="text-muted mb-3">You can teach each other &mdash; a true two-way swap.</p>
+
+  {% if perfect_matches %}
+  <div class="row g-3 mb-5">
+    {% for m in perfect_matches %}
+    <div class="col-md-6 col-lg-4">
+      <div class="sw-match-card sw-match-perfect h-100">
+        <span class="sw-match-flag"><i class="bi bi-trophy-fill"></i> Perfect match</span>
+        <div class="d-flex align-items-center gap-2 my-2">
+          {% if m.user.profile_picture %}
+          <img src="{{ url_for('static', filename='images/uploads/' + m.user.profile_picture) }}" class="sw-avatar-img" alt="{{ m.user.name }}">
+          {% else %}
+          <span class="sw-avatar" style="background:{{ m.user.id | avatar_color }}">{{ m.user.name | initials }}</span>
+          {% endif %}
+          <div>
+            <div class="fw-semibold">{{ m.user.name }}</div>
+            <div class="sw-demo-sub">{{ m.user.department or 'N/A' }}{% if m.user.year %} · {{ m.user.year }}{% endif %}</div>
+          </div>
+        </div>
+        <div class="sw-rating-pill sw-rating-pill-sm mb-2">
+          <i class="bi bi-star-fill"></i> {{ m.avg_rating if m.total_ratings else 'No ratings' }}
+        </div>
+        <div class="small mb-1"><i class="bi bi-arrow-down-circle text-info"></i> They teach you: <strong>{{ m.they_teach_me | join(', ') }}</strong></div>
+        <div class="small mb-3"><i class="bi bi-arrow-up-circle text-primary"></i> You teach them: <strong>{{ m.i_teach_them | join(', ') }}</strong></div>
+        <button class="btn sw-btn-primary btn-sm w-100"
+                onclick='openRequestModal({{ m.user.id }}, {{ m.user.name|tojson }}, {{ m.they_teach_me | tojson }})'>
+          Send request
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="sw-card text-center py-4 mb-5">
+    <p class="sw-empty mb-0">No perfect matches yet. Add more skills to your offered/wanted lists to widen the net.</p>
+  </div>
+  {% endif %}
+
+  <!-- ============ PARTIAL MATCHES ============ -->
+  <div class="d-flex align-items-center gap-2 mb-3">
+    <i class="bi bi-lightbulb-fill text-info fs-4"></i>
+    <h2 class="sw-card-title mb-0">Can teach you</h2>
+    <span class="sw-count-badge">{{ partial_matches|length }}</span>
+  </div>
+  <p class="text-muted mb-3">They offer something you want, though you may not have what they're after yet.</p>
+
+  {% if partial_matches %}
+  <div class="row g-3">
+    {% for m in partial_matches %}
+    <div class="col-md-6 col-lg-4">
+      <div class="sw-match-card h-100">
+        <span class="sw-match-flag sw-match-flag-soft"><i class="bi bi-lightbulb"></i> One-way match</span>
+        <div class="d-flex align-items-center gap-2 my-2">
+          {% if m.user.profile_picture %}
+          <img src="{{ url_for('static', filename='images/uploads/' + m.user.profile_picture) }}" class="sw-avatar-img" alt="{{ m.user.name }}">
+          {% else %}
+          <span class="sw-avatar" style="background:{{ m.user.id | avatar_color }}">{{ m.user.name | initials }}</span>
+          {% endif %}
+          <div>
+            <div class="fw-semibold">{{ m.user.name }}</div>
+            <div class="sw-demo-sub">{{ m.user.department or 'N/A' }}{% if m.user.year %} · {{ m.user.year }}{% endif %}</div>
+          </div>
+        </div>
+        <div class="sw-rating-pill sw-rating-pill-sm mb-2">
+          <i class="bi bi-star-fill"></i> {{ m.avg_rating if m.total_ratings else 'No ratings' }}
+        </div>
+        <div class="small mb-3"><i class="bi bi-arrow-down-circle text-info"></i> They teach you: <strong>{{ m.they_teach_me | join(', ') }}</strong></div>
+        <button class="btn sw-btn-ghost btn-sm w-100"
+                onclick='openRequestModal({{ m.user.id }}, {{ m.user.name|tojson }}, {{ m.they_teach_me | tojson }})'>
+          Send request
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="sw-card text-center py-4">
+    <p class="sw-empty mb-0">No one-way matches right now &mdash; check back as more students join.</p>
+  </div>
+  {% endif %}
+</div>
+
+{% include "_request_modal.html" %}
+{% endblock %}

@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Requests{% endblock %}
+
+{% block content %}
+<section class="sw-page-head">
+  <div class="container">
+    <h1 class="sw-page-title">Swap requests</h1>
+    <p class="sw-page-sub">Manage the swaps you've sent and received.</p>
+  </div>
+</section>
+
+<div class="container mb-5">
+
+  <!-- ============ TABS ============ -->
+  <ul class="nav sw-tabs mb-4" id="reqTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#received" type="button">
+        Received {% if received %}<span class="sw-count-badge">{{ received|length }}</span>{% endif %}
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#sent" type="button">
+        Sent {% if sent %}<span class="sw-count-badge">{{ sent|length }}</span>{% endif %}
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+
+    <!-- ============ RECEIVED ============ -->
+    <div class="tab-pane fade show active" id="received" role="tabpanel">
+      {% if received %}
+      <div class="d-flex flex-column gap-3">
+        {% for r in received %}
+        <div class="sw-req-card">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-3">
+              <span class="sw-avatar" style="background:{{ r.other_id | avatar_color }}">{{ r.other_name | initials }}</span>
+              <div>
+                <div class="fw-semibold">{{ r.other_name }}</div>
+                <div class="small text-muted">
+                  Offers to teach <strong>{{ r.skill_offered or '—' }}</strong>
+                  in exchange for <strong>{{ r.skill_wanted or '—' }}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+              <span class="sw-status-badge sw-status-{{ r.status }}">{{ r.status }}</span>
+
+              {% if r.status == 'pending' %}
+              <form method="POST" action="{{ url_for('respond_request', req_id=r.id) }}" class="d-inline">
+                <input type="hidden" name="action" value="accept">
+                <button class="btn btn-sm sw-btn-primary"><i class="bi bi-check-lg"></i> Accept</button>
+              </form>
+              <form method="POST" action="{{ url_for('respond_request', req_id=r.id) }}" class="d-inline">
+                <input type="hidden" name="action" value="reject">
+                <button class="btn btn-sm sw-btn-ghost"><i class="bi bi-x-lg"></i> Decline</button>
+              </form>
+              {% elif r.status == 'accepted' %}
+              <form method="POST" action="{{ url_for('complete_request', req_id=r.id) }}" class="d-inline">
+                <button class="btn btn-sm sw-btn-primary"><i class="bi bi-flag-fill"></i> Mark complete</button>
+              </form>
+              {% elif r.status == 'completed' %}
+                {% if r.id not in rated_ids %}
+                <button class="btn btn-sm sw-btn-ghost"
+                        onclick="openRatingModal({{ r.id }}, {{ r.other_id }}, {{ r.other_name|tojson }})">
+                  <i class="bi bi-star"></i> Rate
+                </button>
+                {% else %}
+                <span class="small text-muted"><i class="bi bi-check-circle"></i> Rated</span>
+                {% endif %}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="sw-card text-center py-5">
+        <i class="bi bi-inbox display-4 text-muted"></i>
+        <p class="mt-3 mb-0 sw-empty">No requests received yet.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- ============ SENT ============ -->
+    <div class="tab-pane fade" id="sent" role="tabpanel">
+      {% if sent %}
+      <div class="d-flex flex-column gap-3">
+        {% for r in sent %}
+        <div class="sw-req-card">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-3">
+              <span class="sw-avatar" style="background:{{ r.other_id | avatar_color }}">{{ r.other_name | initials }}</span>
+              <div>
+                <div class="fw-semibold">{{ r.other_name }}</div>
+                <div class="small text-muted">
+                  You offered <strong>{{ r.skill_offered or '—' }}</strong>
+                  for <strong>{{ r.skill_wanted or '—' }}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+              <span class="sw-status-badge sw-status-{{ r.status }}">{{ r.status }}</span>
+
+              {% if r.status == 'accepted' %}
+              <form method="POST" action="{{ url_for('complete_request', req_id=r.id) }}" class="d-inline">
+                <button class="btn btn-sm sw-btn-primary"><i class="bi bi-flag-fill"></i> Mark complete</button>
+              </form>
+              {% elif r.status == 'completed' %}
+                {% if r.id not in rated_ids %}
+                <button class="btn btn-sm sw-btn-ghost"
+                        onclick="openRatingModal({{ r.id }}, {{ r.other_id }}, {{ r.other_name|tojson }})">
+                  <i class="bi bi-star"></i> Rate
+                </button>
+                {% else %}
+                <span class="small text-muted"><i class="bi bi-check-circle"></i> Rated</span>
+                {% endif %}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="sw-card text-center py-5">
+        <i class="bi bi-send display-4 text-muted"></i>
+        <p class="mt-3 mb-0 sw-empty">You haven't sent any requests yet. Visit Search or Matches to find a partner.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ============ RATING MODAL ============ -->
+<div class="modal fade" id="ratingModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content sw-modal">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title">Rate your swap with <span id="ratingModalName">this student</span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('add_rating') }}">
+        <div class="modal-body">
+          <input type="hidden" name="request_id" id="ratingRequestId">
+          <input type="hidden" name="receiver_id" id="ratingReceiverId">
+
+          <label class="form-label d-block">Your rating</label>
+          <div class="sw-star-picker mb-3">
+            <input type="radio" id="star5" name="stars" value="5"><label for="star5">★</label>
+            <input type="radio" id="star4" name="stars" value="4"><label for="star4">★</label>
+            <input type="radio" id="star3" name="stars" value="3" checked><label for="star3">★</label>
+            <input type="radio" id="star2" name="stars" value="2"><label for="star2">★</label>
+            <input type="radio" id="star1" name="stars" value="1"><label for="star1">★</label>
+          </div>
+
+          <label class="form-label" for="feedback">Feedback (optional)</label>
+          <textarea class="form-control sw-input" name="feedback" id="feedback" rows="3" placeholder="How did the swap go?"></textarea>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn sw-btn-ghost" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn sw-btn-primary">Submit rating</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

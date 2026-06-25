@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}My Profile{% endblock %}
+
+{% block content %}
+<section class="sw-page-head">
+  <div class="container">
+    <h1 class="sw-page-title">My profile</h1>
+    <p class="sw-page-sub">Keep your details up to date so classmates know who they're swapping with.</p>
+  </div>
+</section>
+
+<div class="container mb-5">
+  <div class="row g-4">
+
+    <!-- ============ LEFT: PROFILE CARD ============ -->
+    <div class="col-lg-4">
+      <div class="sw-card text-center">
+        {% if user.profile_picture %}
+        <img src="{{ url_for('static', filename='images/uploads/' + user.profile_picture) }}"
+             class="sw-profile-pic" alt="{{ user.name }}">
+        {% else %}
+        <div class="sw-avatar sw-avatar-xl mx-auto" style="background:{{ user.id | avatar_color }}">{{ user.name | initials }}</div>
+        {% endif %}
+
+        <h2 class="mt-3 mb-0">{{ user.name }}</h2>
+        <p class="text-muted mb-2">{{ user.department or 'Department not set' }}{% if user.year %} · {{ user.year }}{% endif %}</p>
+
+        <div class="sw-rating-pill mx-auto mb-3">
+          <i class="bi bi-star-fill"></i>
+          {{ avg_rating if total_ratings else 'No ratings yet' }}
+          {% if total_ratings %}<span class="text-muted">({{ total_ratings }})</span>{% endif %}
+        </div>
+
+        {% if user.bio %}
+        <p class="sw-bio-text">{{ user.bio }}</p>
+        {% else %}
+        <p class="sw-empty">No bio added yet.</p>
+        {% endif %}
+
+        <hr>
+        <div class="d-flex justify-content-around text-center">
+          <div>
+            <div class="fw-bold fs-5">{{ skills_offered|length }}</div>
+            <div class="small text-muted">Offers</div>
+          </div>
+          <div>
+            <div class="fw-bold fs-5">{{ skills_wanted|length }}</div>
+            <div class="small text-muted">Wants</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ RECENT FEEDBACK ============ -->
+      <div class="sw-card mt-4">
+        <h2 class="sw-card-title mb-3"><i class="bi bi-chat-quote text-primary me-2"></i>Recent feedback</h2>
+        {% if recent_feedback %}
+          {% for f in recent_feedback %}
+          <div class="sw-feedback-item">
+            <div class="d-flex justify-content-between">
+              <span class="fw-semibold">{{ f.giver_name }}</span>
+              <span class="sw-stars">{% for i in range(f.stars) %}★{% endfor %}{% for i in range(5 - f.stars) %}☆{% endfor %}</span>
+            </div>
+            {% if f.feedback %}<p class="small text-muted mb-0">"{{ f.feedback }}"</p>{% endif %}
+          </div>
+          {% endfor %}
+        {% else %}
+        <p class="sw-empty">No feedback yet &mdash; complete a swap to start collecting reviews.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ============ RIGHT: EDIT FORM ============ -->
+    <div class="col-lg-8">
+      <div class="sw-card">
+        <h2 class="sw-card-title mb-4"><i class="bi bi-pencil-square text-primary me-2"></i>Edit details</h2>
+        <form method="POST" action="{{ url_for('profile') }}" enctype="multipart/form-data">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Full name</label>
+              <input type="text" class="form-control sw-input" name="name" value="{{ user.name }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Email</label>
+              <input type="email" class="form-control sw-input" value="{{ user.email }}" disabled>
+              <div class="form-text">Email can't be changed.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Department</label>
+              <select class="form-select sw-input" name="department">
+                <option value="">Select department</option>
+                {% for d in DEPARTMENTS %}
+                <option value="{{ d }}" {% if user.department == d %}selected{% endif %}>{{ d }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Year</label>
+              <select class="form-select sw-input" name="year">
+                <option value="">Select year</option>
+                {% for y in YEARS %}
+                <option value="{{ y }}" {% if user.year == y %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Bio</label>
+              <textarea class="form-control sw-input" name="bio" rows="4" placeholder="Tell other students a bit about yourself...">{{ user.bio or '' }}</textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Profile picture</label>
+              <input type="file" class="form-control sw-input" name="profile_picture" accept=".png,.jpg,.jpeg,.gif,.webp">
+              <div class="form-text">PNG, JPG, GIF or WEBP. Max 5MB.</div>
+            </div>
+          </div>
+          <button type="submit" class="btn sw-btn-primary px-4 mt-4">Save changes</button>
+        </form>
+      </div>
+
+      <!-- ============ SKILLS SUMMARY ============ -->
+      <div class="row g-4 mt-1">
+        <div class="col-md-6">
+          <div class="sw-card h-100">
+            <h2 class="sw-card-title mb-3"><i class="bi bi-arrow-up-circle text-primary me-2"></i>Skills you offer</h2>
+            <div class="d-flex flex-wrap gap-2">
+              {% for s in skills_offered %}
+              <span class="sw-skill-chip sw-chip-offer">{{ s.skill_name }}</span>
+              {% else %}
+              <p class="sw-empty">None added yet.</p>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="sw-card h-100">
+            <h2 class="sw-card-title mb-3"><i class="bi bi-arrow-down-circle text-info me-2"></i>Skills you want</h2>
+            <div class="d-flex flex-wrap gap-2">
+              {% for s in skills_wanted %}
+              <span class="sw-skill-chip sw-chip-want">{{ s.skill_name }}</span>
+              {% else %}
+              <p class="sw-empty">None added yet.</p>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="text-center mt-3"><a href="{{ url_for('dashboard') }}" class="sw-link-sm">Manage skills from your dashboard &rarr;</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}
